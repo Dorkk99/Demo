@@ -19,3 +19,12 @@ Printing: pick the receipt printer, Margins None. Receipts are cut to the 80mm r
 - Reservations now has its own button in the sidebar (under Tables) with a red count badge for new requests.
 - New order > Dine-in: a table you tap but never order on is released again when you go back to the table picker, pick another table, or change the order type. Tables with orders are never released.
 - First login of each new day shows a "Before you open" checklist with three things only: reservations (waiting requests and today's bookings), stock (finished and low items) and items to restock (with what to buy). It shows once per day for the whole shop.
+
+### Update: reservations page, no-show release, arrival to order, stock prices
+- Reservations is a normal page in the sidebar (under Tables), not a popup. Only the table-layout picker is a popup.
+- A booked table is held from X minutes before (15 to 90) and released automatically Y minutes after the booking time (5 to 60) if the guests have not arrived; the booking is marked no-show.
+- Held tables show a blue dashed outline and a blue tag. Red is only used for a held table that is still occupied.
+- Tapping a held table in New order > Dine-in offers "NAME arrived: start order". That seats the party, selects the table, puts their name on the order and opens the menu.
+- Stock > ⚙ has a Price (per kg, litre or piece). Waste cost is now worked out from it (500 g at Rs. 1200/kg = Rs. 600). If no price is set it falls back to the last restock cost.
+- "What to order today" is now a list popup (finished, low, order soon, with amounts, what to buy and an estimated cost). The WhatsApp text is only made if you press Share.
+- The Price filter was removed from New order.

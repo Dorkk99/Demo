@@ -7,7 +7,7 @@
   var H = { apikey: KEY, "Content-Type": "application/json" };
   var SOON = 3 * 3600e3, GAP = 90 * 60e3, sel = {}, tsel = {}, pickCtx = null, pickModal = null, ov = {};
   function LEAD() { return (+localStorage.rsv_lead || 60) * 60e3; }   // table is held this long BEFORE the reservation time
-  function LATE() { return (+localStorage.rsv_late || 30) * 60e3; }   // ...and this long after, unless staff mark arrived / no-show
+  function LATE() { return (+localStorage.rsv_late || 15) * 60e3; }   // ...and this long after, unless staff mark arrived / no-show
   var R = [], tab = "pending", modal = null, alerted = {}, firstLoad = true, ok = true, clearAlerted = {};
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
@@ -23,12 +23,12 @@
     "@keyframes rsvp{50%{box-shadow:0 0 0 6px #e5242b33}}" +
     "#rsvfab{position:fixed;left:12px;bottom:12px;z-index:60;border:0;border-radius:999px;padding:9px 16px;font:600 13px system-ui,sans-serif;background:#14532d;color:#fff;box-shadow:0 2px 12px #0005;cursor:pointer}" +
     "#rsvfab.hot{background:#e5242b;animation:rsvp 1.4s infinite}" +
-    ".rsvc{border:1px solid #ddd;border-radius:14px;padding:12px;margin:10px 0;background:#fff;color:#1d1a18}.rsvc *{color:inherit}.rsvc .tag{color:#7a1d1d}.rsvc select,.rsvc input{color:#1d1a18;background:#fff}.rsvb{color:#1d1a18}.rsvc.p{border-left:6px solid #e5242b}.rsvc.c{border-left:6px solid #22a34a}" +
+    ".rsvc{border:1px solid #ddd;border-radius:14px;padding:12px;margin:10px 0;background:#fff;color:#1d1a18}.rsvc *{color:inherit}.rsvc .tag{color:#7a1d1d}.rsvc select,.rsvc input{color:#1d1a18;background:#fff}.rsvb{color:#1d1a18}.rsvc.rpend{border-left:6px solid #e5242b}.rsvc.rconf{border-left:6px solid #22a34a}.rsvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:12px}.rsvgrid .rsvc{margin:0}" +
     ".rsvc h4{margin:0 0 4px;font-size:16px}.rsvc .m{font-size:13px;opacity:.8;line-height:1.5}.rsvc .ctl{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}" +
     ".rsvc select,.rsvc input{padding:8px;border-radius:8px;border:1px solid #bbb;font:inherit}" +
     ".rsvtabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.rsvtabs button.on{background:#14532d;color:#fff}" +
     ".rsvtag{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);white-space:nowrap;background:#14532d;color:#fff;border-radius:99px;padding:2px 9px;font:700 11px system-ui;z-index:5;pointer-events:none}" +
-    ".rmt.rsvhold{cursor:not-allowed;filter:saturate(.5)}.rmt.rsvhold .rsvtag{background:#e5242b;animation:rsvp 1.2s infinite}" +
+    ".rmt.rsvhold{outline:3px dashed #2563eb;outline-offset:3px}" +
     "#nv a.rsvhot{background:#e5242b33}#nv a.rsvhot .nb{background:#e5242b;color:#fff;animation:rsvp 1.4s infinite}.rmt{position:absolute}body.rsvpick #rmtip{display:none!important}";
   document.head.appendChild(st);
 
@@ -78,7 +78,8 @@
   }
   function blockMsg(name) {
     var h = hold(name); if (!h) return false;
-    rmModal("<h3>Table " + esc(name) + " is reserved</h3><p>Booked for <b>" + esc(h.name) + "</b> (" + h.party + " guests) at <b>" + tm(h.confirmed_at) + "</b>. Dine-in guests can't take this table right now.</p><div class=\"col\"><button class=\"p\" onclick=\"rmX();RSV.open()\">Open reservations</button>" + ((typeof U !== "undefined" && U && U.role === "owner") ? "<button onclick=\"RSV.override('" + esc(name) + "')\">Owner: seat anyway</button>" : "") + "<button onclick=\"rmX()\">OK, pick another table</button></div>");
+    var owner = typeof U !== "undefined" && U && U.role === "owner";
+    rmModal("<h3>Table " + esc(name) + " is reserved</h3><p>Booked for <b>" + esc(h.name) + "</b> (" + h.party + " guests) at <b>" + tm(h.confirmed_at) + "</b>. Walk-in guests can't take this table. If the reserved guests have just arrived, start their order from here.</p><div class=\"col\"><button class=\"p\" onclick=\"RSV.arrive('" + h.id + "')\">✅ " + esc(h.name) + " arrived: start order</button><button onclick=\"rmX()\">Pick another table</button><button onclick=\"rmX();RSV.open()\">Open reservations</button>" + (owner ? "<button onclick=\"RSV.override('" + esc(name) + "')\">Owner: seat someone else</button>" : "") + "</div>");
     return true;
   }
   function wrap(fn, tableOf) {
@@ -117,7 +118,7 @@
       var name = b.textContent.replace(/^Table\s*/, ""), n = nextRes(name), old = el.querySelector(".rsvtag"); if (old) old.remove();
       el.classList.remove("rsvhold"); if (!n) return;
       var held = !!hold(name), t = S.tables.find(function (x) { return x.name == name; }), occupied = t && t.st !== "free";
-      var s = document.createElement("span"); s.className = "rsvtag";
+      var s = document.createElement("span"); s.className = "rsvtag"; s.style.background = held && occupied ? "#e5242b" : held ? "#2563eb" : "#14532d";
       s.textContent = (held ? "🔒 " : "🔔 ") + tm(n.confirmed_at) + " " + n.name.split(" ")[0] + (held && occupied ? " · CLEAR!" : "");
       el.appendChild(s); if (held) el.classList.add("rsvhold");
     });
@@ -139,17 +140,12 @@
     return "<div class=\"rsvb " + (n ? "hot" : "") + "\"><span>" + (n ? "🔔 " + n + " new reservation request" + (n > 1 ? "s" : "") + " waiting for a call" : "🪑 No reservation requests waiting") + "</span><button class=\"p\" onclick=\"RSV.open()\">Reservations" + (n ? " (" + n + ")" : "") + "</button></div>";
   }
   function fab() {
-    var n = pend().length, nv = $("#nv"), b = $("#rsvfab"), logged = typeof U !== "undefined" && U;
-    if (nv && logged) {
-      var a = $("#rsvnav");
-      if (!a || !nv.contains(a)) {
-        a = document.createElement("a"); a.id = "rsvnav"; a.setAttribute("data-pg", "rsv"); a.title = "Reservations"; a.onclick = function () { RSV.open(); };
-        a.innerHTML = '<span class="ni">📅</span><span class="nl">Reservations</span><span class="nb"></span>';
-        var t = nv.querySelector('a[data-pg="tbl"]') || nv.querySelector('a[data-pg="pos"]'); if (t) t.after(a); else nv.appendChild(a);
-      }
-      var nb = a.querySelector(".nb"); nb.textContent = n || ""; nb.style.display = n ? "" : "none"; a.classList.toggle("rsvhot", n > 0);
+    var n = pend().length, logged = typeof U !== "undefined" && U, a = document.querySelector('a[data-pg="rsv"]'), b = $("#rsvfab");
+    if (a) {
+      var nb = a.querySelector(".nb"); if (!nb) { nb = document.createElement("span"); nb.className = "nb"; a.appendChild(nb); }
+      nb.textContent = n || ""; nb.style.display = n ? "" : "none"; a.classList.toggle("rsvhot", n > 0);
     }
-    if (!logged || ok) { if (b) b.remove(); return; }   // floating pill only shows when the reservations table is missing
+    if (!logged || ok) { if (b) b.remove(); return; }
     if (!b) { b = document.createElement("button"); b.id = "rsvfab"; b.onclick = function () { RSV.open(); }; document.body.appendChild(b); }
     b.className = ""; b.textContent = "⚠ Reservations: setup needed";
   }
@@ -160,10 +156,10 @@
     }).join("");
   }
   function card(r) {
-    var cls = r.status === "pending" ? "p" : r.status === "confirmed" ? "c" : "", live = r.status === "pending" || r.status === "confirmed";
+    var cls = r.status === "pending" ? "rpend" : r.status === "confirmed" ? "rconf" : "", live = r.status === "pending" || r.status === "confirmed";
     var h = "<div class=\"rsvc " + cls + "\" data-id=\"" + r.id + "\"><h4>" + esc(r.name) + " · " + r.party + " guest" + (r.party > 1 ? "s" : "") + " <span class=\"tag " + (r.status === "pending" ? "low" : r.status === "confirmed" ? "ok" : "") + "\">" + r.status.toUpperCase() + "</span></h4>" +
       "<div class=\"m\">📅 Wants " + dt(r.requested_at) + " · " + esc(r.branch || "") + " · " + esc(r.kind || "Dine in") + (r.occasion ? " · " + esc(r.occasion) : "") + "<br>📞 " + esc(r.phone) + (r.note ? "<br>📝 " + esc(r.note) : "") +
-      (r.status === "confirmed" && r.confirmed_at && +new Date(r.confirmed_at) + LATE() < Date.now() ? "<br><b style=\"color:#e5242b\">⏰ Overdue: mark arrived or no-show</b>" : "") + (r.table_name ? "<br>🪑 Table " + esc(r.table_name) + (r.confirmed_at ? " at <b>" + dt(r.confirmed_at) + "</b>" : "") : "") + "</div>";
+      (r.status === "confirmed" && r.confirmed_at && +new Date(r.confirmed_at) < Date.now() ? "<br><b style=\"color:#e5242b\">⏰ Not here yet. The table is released automatically at " + tm(+new Date(r.confirmed_at) + LATE()) + "</b>" : "") + (r.table_name ? "<br>🪑 Table " + esc(r.table_name) + (r.confirmed_at ? " at <b>" + dt(r.confirmed_at) + "</b>" : "") : "") + "</div>";
     if (live) {
       h += "<div class=\"ctl\"><a class=\"btn p\" style=\"text-decoration:none;padding:8px 14px;border-radius:10px\" href=\"tel:" + esc(r.phone) + "\">📞 Call</a>" +
         "<input type=\"hidden\" class=\"rt\" value=\"" + esc(sel[r.id] || r.table_name || "") + "\">" +
@@ -184,20 +180,23 @@
     else L = L.slice().reverse();
     return L;
   }
-  function paintModal() {
-    if (!modal || !document.body.contains(modal)) { modal = null; return; }
-    var box = $(".box", modal), keep = box.scrollTop, act = document.activeElement;
-    if (act && modal.contains(act) && /INPUT|SELECT/.test(act.tagName)) return; // don't disturb typing
+  function inner() {
     var branches = Array.from(new Set(R.map(function (x) { return x.branch; }).filter(Boolean))), br = localStorage.rsv_br || "";
-    var counts = { pending: pend().length, confirmed: R.filter(function (x) { return x.status === "confirmed"; }).length };
-    var L = listFor();
-    box.innerHTML = "<h3>🔔 Reservations</h3>" + (!ok ? "<p class=\"hint\" style=\"color:#b3261e\">Can't reach the reservations table. Run <b>supabase-reservations.sql</b> in Supabase once.</p>" : "") +
-      "<div class=\"m\" style=\"margin-bottom:6px\">Hold table <select onchange=\"localStorage.rsv_lead=this.value;RSV.tab('" + tab + "')\">" + [30, 45, 60, 90].map(function (m) { return "<option" + (m === (+localStorage.rsv_lead || 60) ? " selected" : "") + " value=\"" + m + "\">" + m + " min</option>"; }).join("") + "</select> before the booking time, and <select onchange=\"localStorage.rsv_late=this.value;RSV.tab('" + tab + "')\">" + [15, 30, 45].map(function (m) { return "<option" + (m === (+localStorage.rsv_late || 30) ? " selected" : "") + " value=\"" + m + "\">" + m + " min</option>"; }).join("") + "</select> after</div><div class=\"rsvtabs\">" + [["pending", "New (" + counts.pending + ")"], ["confirmed", "Confirmed (" + counts.confirmed + ")"], ["today", "Today"], ["all", "History"]].map(function (t) { return "<button class=\"" + (tab === t[0] ? "on" : "") + "\" onclick=\"RSV.tab('" + t[0] + "')\">" + t[1] + "</button>"; }).join("") +
+    var counts = { pending: pend().length, confirmed: R.filter(function (x) { return x.status === "confirmed"; }).length }, L = listFor();
+    var opt = function (arr, cur) { return arr.map(function (m) { return "<option" + (m === cur ? " selected" : "") + " value=\"" + m + "\">" + m + " min</option>"; }).join(""); };
+    return (!ok ? "<div class=\"card\" style=\"border-left:4px solid #e5242b\">Can't reach the reservations table. Run <b>supabase-reservations.sql</b> in Supabase once.</div><br>" : "") +
+      "<div class=\"card\" style=\"margin-bottom:12px\"><b>Table rules</b> · Hold a booked table <select onchange=\"localStorage.rsv_lead=this.value;RSV.tab('" + tab + "')\">" + opt([15, 30, 45, 60, 90], +localStorage.rsv_lead || 60) + "</select> before the booking time. If the guests have not arrived <select onchange=\"localStorage.rsv_late=this.value;RSV.tab('" + tab + "')\">" + opt([5, 10, 15, 20, 30, 45, 60], +localStorage.rsv_late || 15) + "</select> after it, the table is released automatically and the booking is marked no-show.</div>" +
+      "<div class=\"rsvtabs\">" + [["pending", "New (" + counts.pending + ")"], ["confirmed", "Confirmed (" + counts.confirmed + ")"], ["today", "Today"], ["all", "History"]].map(function (t) { return "<button class=\"" + (tab === t[0] ? "on" : "") + "\" onclick=\"RSV.tab('" + t[0] + "')\">" + t[1] + "</button>"; }).join("") +
       (branches.length > 1 ? "<select onchange=\"RSV.br(this.value)\"><option value=\"\">All branches</option>" + branches.map(function (b) { return "<option" + (b === br ? " selected" : "") + ">" + esc(b) + "</option>"; }).join("") + "</select>" : "") + "</div>" +
-      (L.map(card).join("") || "<p class=\"hint\">Nothing here yet.</p>") + "<div class=\"col\"><button onclick=\"rmX()\">Close</button></div>";
-    box.scrollTop = keep;
+      "<div class=\"rsvgrid\">" + (L.map(card).join("") || "<p class=\"hint\">Nothing here yet.</p>") + "</div>";
   }
-  function refresh() { fab(); paintModal(); decorate(); try { if (typeof pg !== "undefined" && pg === "pos") { var m = $("#main .rsvb"); if (m) m.outerHTML = banner(); } } catch (e) {} }
+  function paintPage(force) {
+    var el = $("#rsvpage"); if (!el) return; var act = document.activeElement;
+    if (!force && act && el.contains(act) && /INPUT|SELECT|TEXTAREA/.test(act.tagName)) return;   // don't disturb typing
+    el.innerHTML = inner();
+  }
+  P.rsv = function () { return "<div class=\"hd\"><div><h1>📅 Reservations</h1><p class=\"hint\">Call the customer, choose a table, confirm, and send the WhatsApp message. The customer's booking page updates by itself.</p></div></div><div id=\"rsvpage\">" + inner() + "</div>"; };
+  function refresh() { fab(); paintPage(); decorate(); autoNoShow(); try { if (typeof pg !== "undefined" && pg === "pos") { var m = $("#main .rsvb"); if (m) m.outerHTML = banner(); } } catch (e) {} }
 
   /* ---------- WhatsApp confirmation ---------- */
   function waNum(p) { var d = String(p || "").replace(/\D/g, ""); if (d.indexOf("00") === 0) d = d.slice(2); if (d.charAt(0) === "0") d = "94" + d.slice(1); else if (d.length === 9) d = "94" + d; return d; }
@@ -232,7 +231,7 @@
   function pickPick(n) {
     var r = R.find(function (x) { return x.id == pickCtx.id; }), k = r && clash(r, n, pickCtx.when);
     if (k) return say("Table " + n + " is already booked at " + tm(k.confirmed_at) + " for " + k.name);
-    sel[pickCtx.id] = String(n); RSV.closePick(true); paintModal(); say("Table " + n + " selected. Press Confirm.");
+    sel[pickCtx.id] = String(n); RSV.closePick(true); paintPage(true); say("Table " + n + " selected. Press Confirm.");
   }
   window.RSV = {
     checklist: checklist,
@@ -242,13 +241,25 @@
       pickCtx = { id: id, when: w.toISOString() }; pickModal = rmModal("", "wide"); var bx = pickModal.querySelector(".box"); bx.style.width = "min(1040px,96vw)"; bx.style.maxWidth = "96vw"; document.body.classList.add("rsvpick"); pickRender();
     },
     floor: function (f) { rmFl = f; pickRender(); },
-    closePick: function (keep) { document.body.classList.remove("rsvpick"); if (pickModal) pickModal.remove(); pickModal = null; pickCtx = null; if (!keep) paintModal(); },
+    closePick: function (keep) { document.body.classList.remove("rsvpick"); if (pickModal) pickModal.remove(); pickModal = null; pickCtx = null; if (!keep) paintPage(true); },
     t: function (id, v) { tsel[id] = v; },
     wa: function (id) { var r = R.find(function (x) { return x.id == id; }); if (!r) return; var c = $(".rsvc[data-id=\"" + id + "\"]"), t = c && $(".rt", c), d = c && $(".rd", c); var x = Object.assign({}, r); if (t && t.value) x.table_name = t.value; if (d && d.value) x.confirmed_at = new Date(d.value).toISOString(); window.open(waUrl(x), "_blank"); },
     override: function (n) { ov[n] = Date.now() + 15 * 60e3; try { rmX(); } catch (e) {} say("Table " + n + " released for 15 minutes (owner override)"); },
-    open: function () { if (!modal || !document.body.contains(modal)) { modal = rmModal("", "wide"); } tab = pend().length ? "pending" : "confirmed"; paintModal(); load(); },
-    tab: function (t) { tab = t; paintModal(); },
-    br: function (v) { localStorage.rsv_br = v; paintModal(); },
+    open: function () { try { rmX(); } catch (e) {} tab = pend().length ? "pending" : "confirmed"; pg = "rsv"; draw(); load(); },
+    tab: function (t) { tab = t; paintPage(true); },
+    br: function (v) { localStorage.rsv_br = v; paintPage(true); },
+    arrive: function (id) {
+      var r = R.find(function (x) { return x.id == id; }); if (!r) return;
+      var t = S.tables.find(function (x) { return String(x.name) === String(r.table_name); });
+      if (!t) return say("Assign a table first");
+      if (t.st !== "free") return say("Table " + t.name + " is still occupied. Clear it first.");
+      t.st = "busy"; t.since = Date.now(); try { save(); } catch (e) {}
+      patch(id, { status: "seated", table_name: t.name }).then(function () {
+        try { rmX(); } catch (e) {}
+        lastPick = null; f.type = "Dine-in"; f.tb = t.name; f.cust = r.name; pg = "pos"; try { draw(); } catch (e) {}
+        say("🪑 " + r.name + " seated at Table " + t.name + ". Take their order."); try { log("Reservation seated: " + r.name + " · table " + t.name, "tables"); } catch (e) {}
+      }).catch(function () { t.st = "free"; delete t.since; try { save(); draw(); } catch (e) {} say("⚠ Could not save. Check the connection."); });
+    },
     act: function (id, a) {
       var r = R.find(function (x) { return x.id == id; }), c = $(".rsvc[data-id=\"" + id + "\"]"); if (!r) return;
       var tbl = c && $(".rt", c) ? $(".rt", c).value : r.table_name, when = c && $(".rd", c) ? $(".rd", c).value : "";
@@ -262,13 +273,7 @@
       } else if (a === "decline") body = { status: "declined" };
       else if (a === "cancel") body = { status: "cancelled" };
       else if (a === "noshow") body = { status: "noshow" };
-      else if (a === "seat") {
-        var t = S.tables.find(function (x) { return x.name == (tbl || r.table_name); });
-        if (!t) return say("Assign a table first");
-        if (t.st !== "free") return say("Table " + t.name + " is still occupied. Clear it first.");
-        t.st = "busy"; t.since = Date.now(); try { save(); } catch (e) {} try { draw(); } catch (e) {}
-        body = { status: "seated", table_name: t.name };
-      }
+      else if (a === "seat") return RSV.arrive(id);
       patch(id, body).then(function (x) {
         delete sel[id]; delete tsel[id];
         if (a === "confirm") { var rr = R.find(function (z) { return z.id == id; }); waOpen(rr, wtab); }
@@ -283,7 +288,7 @@
     var d = dk(new Date()); if (S.dayCheck === d) return; dcShown = true; S.dayCheck = d; try { save(); } catch (e) {}
     setTimeout(function () { RSV.checklist(true); }, 1800);
   }
-  function row(ic, t, body, btn) { return '<div class="rsvc ' + (btn ? "p" : "c") + '"><h4>' + ic + " " + t + '</h4><div class="m">' + body + "</div>" + (btn ? '<div class="ctl">' + btn + "</div>" : "") + "</div>"; }
+  function row(ic, t, body, btn) { return '<div class="rsvc ' + (btn ? "rpend" : "rconf") + '"><h4>' + ic + " " + t + '</h4><div class="m">' + body + "</div>" + (btn ? '<div class="ctl">' + btn + "</div>" : "") + "</div>"; }
   function checklist(auto) {
     var out = [], pend0 = pend(), today = conf().filter(function (x) { return new Date(x.confirmed_at).toDateString() === new Date().toDateString(); });
     var R2 = []; try { R2 = lmRows(); } catch (e) {}
@@ -305,6 +310,29 @@
     if (!out.length) { say(auto ? "☀ Good morning! No reservations, stock or restock jobs today" : "✅ Nothing needs attention right now"); return; }
     rmModal("<h3>☀ Before you open</h3><p class=\"hint\">" + new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }) + "</p>" + out.join("") + "<div class=\"col\"><button class=\"p\" onclick=\"rmX()\">Got it, start the day</button></div>", "wide");
   }
+  var nsDone = {};
+  function autoNoShow() {   // guests did not arrive: release the table a few minutes after the booking time
+    if (typeof U === "undefined" || !U) return; var now = Date.now();
+    conf().forEach(function (x) {
+      if (nsDone[x.id] || now <= +new Date(x.confirmed_at) + LATE()) return; nsDone[x.id] = 1;
+      patch(x.id, { status: "noshow" }).then(function () { say("Table " + x.table_name + " released: " + x.name + " did not arrive"); try { log("Reservation no-show (auto): " + x.name + " · table " + x.table_name, "tables"); } catch (e) {} }).catch(function () { delete nsDone[x.id]; });
+    });
+  }
+  /* ---------- order list popup (replaces the text message) ---------- */
+  window.lmPO = function () {
+    var R2 = lmRows().filter(function (r) { return r.st < 3 || r.n > 0; }), est = 0, any = false;
+    var grp = [[0, "Finished", "#c0392b"], [1, "Running low", "#e67e22"], [2, "Order soon", "#d4a017"], [3, "Top up", "#2e9e5b"]];
+    var html = grp.map(function (g) {
+      var L = R2.filter(function (r) { return r.st === g[0]; }); if (!L.length) return "";
+      return "<div class=\"rsvc " + (g[0] < 2 ? "rpend" : "rconf") + "\" style=\"margin:8px 0\"><h4 style=\"color:" + g[2] + "\">" + g[1] + " (" + L.length + ")</h4><div class=\"m\">" + L.map(function (r) {
+        var c = r.s.price && r.n ? r.n * r.s.price : 0; if (c) { est += c; any = true; }
+        return "<div style=\"display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dotted #ddd\"><span><b>" + esc(r.s.name) + "</b> · " + lmF(r.s, r.s.qty) + " left" + (r.s.sup ? " · " + esc(r.s.sup) : "") + "</span><span>" + (r.n ? "buy <b>" + r.n + " " + esc(lmPk(r.s)) + "</b>" : "") + "</span></div>";
+      }).join("") + "</div></div>";
+    }).join("");
+    var txt = "Order for " + S.cfg.name + ":\n" + R2.filter(function (r) { return r.n; }).map(function (r) { return "- " + r.s.name + ": " + r.n + " " + lmPk(r.s); }).join("\n");
+    rmModal("<h3>🛒 What to order today</h3>" + (html || "<p>Nothing is low. Stock looks good. 👍</p>") + (any ? "<p><b>Estimated cost: " + rs(Math.round(est)) + "</b></p>" : "") +
+      "<div class=\"col\">" + (R2.some(function (r) { return r.n; }) ? "<button onclick=\"window.open('https://wa.me/?text=" + encodeURIComponent(txt) + "','_blank')\">Share the list on WhatsApp</button>" : "") + "<button class=\"p\" onclick=\"rmX()\">Close</button></div>", "wide");
+  };
   /* ---------- wiring into the app ---------- */
   var oP = P.pos; P.pos = function () { return banner() + oP.apply(this, arguments); };
   var oD = window.draw; window.draw = function () {
@@ -312,5 +340,6 @@
     var r = oD.apply(this, arguments);
     try { if (lastPick) { var g2 = S.tables.find(function (x) { return x.id == lastPick; }); if (!g2 || (typeof f !== "undefined" && String(f.tb) !== String(g2.name))) { ghost(); oD.apply(this, arguments); } } } catch (e) {}
     try { fab(); decorate(); dayStart(); } catch (e) {} return r; };
-  load(); setInterval(load, 6000); setInterval(function () { decorate(); clearWatch(); fab(); }, 15000);
+  try { PGS.push(["rsv", "📅", "Reservations", "reservations bookings table booking customers calling"]); } catch (e) {}
+  load(); setInterval(load, 6000); setInterval(function () { decorate(); clearWatch(); fab(); autoNoShow(); }, 15000);
 })();
