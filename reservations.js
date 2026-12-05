@@ -4,7 +4,7 @@
   "use strict";
   var C = window.BB_SYNC || {}, BASE = String(C.url || "").replace(/\/+$/, ""), KEY = String(C.key || "");
   if (!BASE || !KEY) return;
-  var H = { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json" };
+  var H = { apikey: KEY, "Content-Type": "application/json" };
   var LEAD = 45 * 60e3, LATE = 45 * 60e3, SOON = 3 * 3600e3, GAP = 90 * 60e3; // block 45 min before, until 45 min after; 90 min per sitting
   var R = [], tab = "pending", modal = null, alerted = {}, firstLoad = true, ok = true, clearAlerted = {};
   var $ = function (s, r) { return (r || document).querySelector(s); };
