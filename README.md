@@ -14,3 +14,8 @@ Printing: pick the receipt printer, Margins None. Receipts are cut to the 80mm r
 - Reservations > Choose table opens the floor layout as a popup. Tap a table to assign it. Tables already booked near that time show a red lock tag.
 - Confirm + WhatsApp: saves the booking, then opens WhatsApp to the customer's number with the name, date, time, party size, table and branch already typed. Press send.
 - Tables are held from 60 minutes before the booking time (changeable: 30/45/60/90) until 30 minutes after (15/30/45). Dine-in guests cannot take a held table; owner can override for 15 minutes.
+
+### Update: sidebar, table fix, morning checklist
+- Reservations now has its own button in the sidebar (under Tables) with a red count badge for new requests.
+- New order > Dine-in: a table you tap but never order on is released again when you go back to the table picker, pick another table, or change the order type. Tables with orders are never released.
+- First login of each new day shows a "Before you open" checklist with three things only: reservations (waiting requests and today's bookings), stock (finished and low items) and items to restock (with what to buy). It shows once per day for the whole shop.

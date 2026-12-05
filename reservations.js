@@ -29,7 +29,7 @@
     ".rsvtabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.rsvtabs button.on{background:#14532d;color:#fff}" +
     ".rsvtag{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);white-space:nowrap;background:#14532d;color:#fff;border-radius:99px;padding:2px 9px;font:700 11px system-ui;z-index:5;pointer-events:none}" +
     ".rmt.rsvhold{cursor:not-allowed;filter:saturate(.5)}.rmt.rsvhold .rsvtag{background:#e5242b;animation:rsvp 1.2s infinite}" +
-    ".rmt{position:absolute}body.rsvpick #rmtip{display:none!important}";
+    "#nv a.rsvhot{background:#e5242b33}#nv a.rsvhot .nb{background:#e5242b;color:#fff;animation:rsvp 1.4s infinite}.rmt{position:absolute}body.rsvpick #rmtip{display:none!important}";
   document.head.appendChild(st);
 
   /* ---------- data ---------- */
@@ -92,7 +92,22 @@
   wrap("rmSeat", function (n) { return S.tables.find(function (x) { return x.name == n; }); });
   wrap("rmGo", function (id) { return S.tables.find(function (x) { return x.id == id; }); });
   wrap("rmTap", function (id) { return S.tables.find(function (x) { return x.id == id; }); });
-  (function () { var o = window.rmSeat; if (typeof o !== "function") return; window.rmSeat = function (n) { if (pickCtx) return pickPick(n); return o.apply(this, arguments); }; })();
+  var lastPick = null;
+  function ghost(keep) {   // a table seated from New order that never got an order is released again
+    if (!lastPick || typeof S === "undefined") return;
+    var t = S.tables.find(function (x) { return x.id == lastPick; });
+    if (!t) { lastPick = null; return; }
+    if (typeof rmSO === "function" && rmSO(t).length) { lastPick = null; return; }
+    if (keep != null && String(t.name) === String(keep)) return;
+    if (t.st === "busy") { t.st = "free"; delete t.since; try { save(); } catch (e) {} }
+    lastPick = null;
+  }
+  (function () { var o = window.rmSeat; if (typeof o !== "function") return; window.rmSeat = function (n) {
+    if (pickCtx) return pickPick(n);
+    ghost(n); var r = o.apply(this, arguments);
+    var t = S.tables.find(function (x) { return String(x.name) === String(n); });
+    if (t && t.st === "busy" && !(typeof rmSO === "function" && rmSO(t).length)) lastPick = t.id;
+    return r; }; })();
   (function () { var o = window.rmMvTo; if (typeof o !== "function") return; window.rmMvTo = function (a, b) { var t = S.tables.find(function (x) { return x.id == b; }); if (t && blockMsg(t.name)) return; return o.apply(this, arguments); }; })();
 
   function decorate() {
@@ -124,9 +139,19 @@
     return "<div class=\"rsvb " + (n ? "hot" : "") + "\"><span>" + (n ? "🔔 " + n + " new reservation request" + (n > 1 ? "s" : "") + " waiting for a call" : "🪑 No reservation requests waiting") + "</span><button class=\"p\" onclick=\"RSV.open()\">Reservations" + (n ? " (" + n + ")" : "") + "</button></div>";
   }
   function fab() {
-    var b = $("#rsvfab"); if (typeof U === "undefined" || !U) { if (b) b.remove(); return; }
+    var n = pend().length, nv = $("#nv"), b = $("#rsvfab"), logged = typeof U !== "undefined" && U;
+    if (nv && logged) {
+      var a = $("#rsvnav");
+      if (!a || !nv.contains(a)) {
+        a = document.createElement("a"); a.id = "rsvnav"; a.setAttribute("data-pg", "rsv"); a.title = "Reservations"; a.onclick = function () { RSV.open(); };
+        a.innerHTML = '<span class="ni">📅</span><span class="nl">Reservations</span><span class="nb"></span>';
+        var t = nv.querySelector('a[data-pg="tbl"]') || nv.querySelector('a[data-pg="pos"]'); if (t) t.after(a); else nv.appendChild(a);
+      }
+      var nb = a.querySelector(".nb"); nb.textContent = n || ""; nb.style.display = n ? "" : "none"; a.classList.toggle("rsvhot", n > 0);
+    }
+    if (!logged || ok) { if (b) b.remove(); return; }   // floating pill only shows when the reservations table is missing
     if (!b) { b = document.createElement("button"); b.id = "rsvfab"; b.onclick = function () { RSV.open(); }; document.body.appendChild(b); }
-    var n = pend().length; b.className = n ? "hot" : ""; b.textContent = !ok ? "⚠ Reservations: setup needed" : "🔔 Reservations" + (n ? " (" + n + ")" : "");
+    b.className = ""; b.textContent = "⚠ Reservations: setup needed";
   }
   function tablesFree(r) {
     return (S.tables || []).map(function (t) {
@@ -210,6 +235,7 @@
     sel[pickCtx.id] = String(n); RSV.closePick(true); paintModal(); say("Table " + n + " selected. Press Confirm.");
   }
   window.RSV = {
+    checklist: checklist,
     pick: function (id) {
       var c = $(".rsvc[data-id=\"" + id + "\"]"), d = c && $(".rd", c), r = R.find(function (x) { return x.id == id; });
       var w = d && d.value ? new Date(d.value) : new Date(r.confirmed_at || r.requested_at); tsel[id] = d && d.value ? d.value : loc(w);
@@ -250,8 +276,41 @@
     }
   };
 
+  /* ---------- start-of-day checklist ---------- */
+  var dcShown = false;
+  function dayStart() {
+    if (dcShown || typeof U === "undefined" || !U || typeof S === "undefined") return;
+    var d = dk(new Date()); if (S.dayCheck === d) return; dcShown = true; S.dayCheck = d; try { save(); } catch (e) {}
+    setTimeout(function () { RSV.checklist(true); }, 1800);
+  }
+  function row(ic, t, body, btn) { return '<div class="rsvc ' + (btn ? "p" : "c") + '"><h4>' + ic + " " + t + '</h4><div class="m">' + body + "</div>" + (btn ? '<div class="ctl">' + btn + "</div>" : "") + "</div>"; }
+  function checklist(auto) {
+    var out = [], pend0 = pend(), today = conf().filter(function (x) { return new Date(x.confirmed_at).toDateString() === new Date().toDateString(); });
+    var R2 = []; try { R2 = lmRows(); } catch (e) {}
+    var fm = function (s, q) { try { return lmF(s, q); } catch (e) { return q + " " + (s.unit || ""); } };
+    var gone = R2.filter(function (r) { return r.st === 0; }), low = R2.filter(function (r) { return r.st === 1; });
+    var buy = R2.filter(function (r) { return r.n > 0; });
+    var paused = (S.menu || []).filter(function (m) { return m.so; });
+    /* 1. reservations */
+    if (pend0.length) out.push(row("🔔", "Reservation requests waiting (" + pend0.length + ")", pend0.slice(0, 8).map(function (x) { return esc(x.name) + " · " + x.party + " guests · " + dt(x.requested_at) + " · " + esc(x.phone); }).join("<br>"), "<button class=\"p\" onclick=\"rmX();RSV.open()\">Call and confirm</button>"));
+    if (today.length) out.push(row("📅", "Booked for today (" + today.length + ")", today.sort(function (a, b) { return new Date(a.confirmed_at) - new Date(b.confirmed_at); }).map(function (x) { return tm(x.confirmed_at) + " · " + esc(x.name) + " · " + x.party + " guests · Table " + esc(x.table_name); }).join("<br>"), ""));
+    /* 2. stock */
+    if (gone.length || low.length) out.push(row("📦", "Stock: " + (gone.length ? gone.length + " finished" : "") + (gone.length && low.length ? ", " : "") + (low.length ? low.length + " low" : ""),
+      gone.slice(0, 8).map(function (r) { return "<b style=\"color:#c0392b\">OUT</b> " + esc(r.s.name); }).concat(low.slice(0, 8).map(function (r) { return "<b style=\"color:#e67e22\">LOW</b> " + esc(r.s.name) + ": " + fm(r.s, r.s.qty) + " left"; })).join("<br>") +
+      (paused.length ? "<br><br>⏸ " + paused.length + " dish" + (paused.length > 1 ? "es" : "") + " paused until restocked" : ""),
+      "<button class=\"p\" onclick=\"rmX();pg='stock';draw()\">Open stock</button>"));
+    /* 3. restock */
+    if (buy.length) out.push(row("🛒", "Items to restock (" + buy.length + ")", buy.slice(0, 12).map(function (r) { return esc(r.s.name) + ": buy <b>" + r.n + " " + esc(lmPk(r.s)) + "</b>" + (r.st === 2 ? " <small>(will run out soon)</small>" : ""); }).join("<br>") + (buy.length > 12 ? "<br>…and " + (buy.length - 12) + " more" : ""),
+      "<button class=\"p\" onclick=\"rmX();lmPO()\">What to order today</button><button onclick=\"rmX();pg='sup';draw()\">Open Restock</button>"));
+    if (!out.length) { say(auto ? "☀ Good morning! No reservations, stock or restock jobs today" : "✅ Nothing needs attention right now"); return; }
+    rmModal("<h3>☀ Before you open</h3><p class=\"hint\">" + new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }) + "</p>" + out.join("") + "<div class=\"col\"><button class=\"p\" onclick=\"rmX()\">Got it, start the day</button></div>", "wide");
+  }
   /* ---------- wiring into the app ---------- */
   var oP = P.pos; P.pos = function () { return banner() + oP.apply(this, arguments); };
-  var oD = window.draw; window.draw = function () { var r = oD.apply(this, arguments); try { fab(); decorate(); } catch (e) {} return r; };
+  var oD = window.draw; window.draw = function () {
+    try { if (lastPick) { var gt = S.tables.find(function (x) { return x.id == lastPick; }); if (!gt || (typeof f !== "undefined" && String(f.tb) !== String(gt.name))) ghost(); } } catch (e) {}
+    var r = oD.apply(this, arguments);
+    try { if (lastPick) { var g2 = S.tables.find(function (x) { return x.id == lastPick; }); if (!g2 || (typeof f !== "undefined" && String(f.tb) !== String(g2.name))) { ghost(); oD.apply(this, arguments); } } } catch (e) {}
+    try { fab(); decorate(); dayStart(); } catch (e) {} return r; };
   load(); setInterval(load, 6000); setInterval(function () { decorate(); clearWatch(); fab(); }, 15000);
 })();
