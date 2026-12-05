@@ -41,3 +41,18 @@ create policy "demo update state" on public.app_state for update to anon using (
 
 create policy "demo read audit"   on public.audit_log for select to anon using (true);
 create policy "demo insert audit" on public.audit_log for insert to anon with check (true);
+
+
+-- ===== QR menu sign-ups (Lunu Mirisa) =====
+create table if not exists public.signups (
+  id uuid primary key default gen_random_uuid(),
+  name text,
+  phone text not null,
+  created_at timestamptz not null default now()
+);
+alter table public.signups enable row level security;
+drop policy if exists "qr insert signups" on public.signups;
+drop policy if exists "qr read signups" on public.signups;
+create policy "qr insert signups" on public.signups for insert to anon with check (true);
+-- Demo only: lets the dashboard (same public key) read sign-ups. Phone numbers become readable by anyone with the key.
+create policy "qr read signups" on public.signups for select to anon using (true);

@@ -3,5 +3,5 @@
 window.BB_SYNC = {
   url: "https://wbnnskcvltmabhycbeco.supabase.co",
   key: "sb_publishable_xoeh9tO7r3K3PCQbxhIJMw_9hviYnym",
-  row: "richmo"
+  row: "lunu"
 };
