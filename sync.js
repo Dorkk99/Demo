@@ -70,6 +70,7 @@
   function applyState(data) {
     var lg = S.log || [], uid = U && U.id;
     S = Object.assign({}, data, { log: lg });
+    try { if (window.lmEnsure) window.lmEnsure(); } catch (e) {}
     try { mig(); } catch (e) {}
     if (U) U = (S.users || []).find(function (x) { return x.id == uid; }) || null;
     try { localStorage.setItem("rm2", JSON.stringify(S)); } catch (e) {}
