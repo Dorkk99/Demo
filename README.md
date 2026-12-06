@@ -28,3 +28,7 @@ Printing: pick the receipt printer, Margins None. Receipts are cut to the 80mm r
 - Stock > ⚙ has a Price (per kg, litre or piece). Waste cost is now worked out from it (500 g at Rs. 1200/kg = Rs. 600). If no price is set it falls back to the last restock cost.
 - "What to order today" is now a list popup (finished, low, order soon, with amounts, what to buy and an estimated cost). The WhatsApp text is only made if you press Share.
 - The Price filter was removed from New order.
+
+### Close day files
+- "Download today's Excel report" is the readable file. The backup file is JSON for restoring only and is now named ..._BACKUP_for_restore_DATE.json.
+- If only one file downloads, the browser blocked the second one. Choose "Allow multiple downloads" for the manager site.
