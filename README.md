@@ -32,3 +32,8 @@ Printing: pick the receipt printer, Margins None. Receipts are cut to the 80mm r
 ### Close day files
 - "Download today's Excel report" is the readable file. The backup file is JSON for restoring only and is now named ..._BACKUP_for_restore_DATE.json.
 - If only one file downloads, the browser blocked the second one. Choose "Allow multiple downloads" for the manager site.
+
+### Edit and delete (new)
+- Waste and Restock pages: every entry has Edit and Delete. Waste delete asks whether to put the food back in stock. Restock edit/delete corrects stock and the matching Expenses entry. Deleting shows an Undo.
+- Reservations: Edit details (name, phone, guests, note) on live bookings; History shows "Put back as confirmed" for no-show, cancelled and declined bookings.
+- Upload the new extras.js together with index.html and reservations.js.

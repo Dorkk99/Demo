@@ -166,8 +166,10 @@
         "<button class=\"p\" onclick=\"RSV.pick('" + r.id + "')\">🪑 " + ((sel[r.id] || r.table_name) ? "Table " + esc(sel[r.id] || r.table_name) + " · change" : "Choose table") + "</button>" +
         "<input type=\"datetime-local\" class=\"rd\" onchange=\"RSV.t('" + r.id + "',this.value)\" value=\"" + (tsel[r.id] || loc(r.confirmed_at || r.requested_at)) + "\">";
       if (r.status === "pending") h += "<button class=\"p\" onclick=\"RSV.act('" + r.id + "','confirm')\">✅ Confirm + WhatsApp</button><button onclick=\"RSV.act('" + r.id + "','decline')\">✖ Decline</button>";
-      else h += "<button onclick=\"RSV.act('" + r.id + "','confirm')\">💾 Save table/time</button><button onclick=\"RSV.wa('" + r.id + "')\">💬 WhatsApp</button><button class=\"p\" onclick=\"RSV.act('" + r.id + "','seat')\">🪑 Guests arrived</button><button onclick=\"RSV.act('" + r.id + "','noshow')\">No-show</button><button onclick=\"RSV.act('" + r.id + "','cancel')\">Cancel</button>";
+      else h += "<button onclick=\"RSV.act('" + r.id + "','confirm')\">💾 Save table/time</button><button onclick=\"RSV.edit('" + r.id + "')\">✎ Edit details</button><button onclick=\"RSV.wa('" + r.id + "')\">💬 WhatsApp</button><button class=\"p\" onclick=\"RSV.act('" + r.id + "','seat')\">🪑 Guests arrived</button><button onclick=\"RSV.act('" + r.id + "','noshow')\">No-show</button><button onclick=\"RSV.act('" + r.id + "','cancel')\">Cancel</button>";
       h += "</div>";
+    } else if (["noshow", "cancelled", "declined"].indexOf(r.status) >= 0) {
+      h += "<div class=\"ctl\"><button class=\"p\" onclick=\"RSV.restore('" + r.id + "')\">↩ " + (r.table_name ? "Put back as confirmed" : "Put back in New") + "</button><a class=\"btn\" style=\"text-decoration:none;padding:8px 14px;border-radius:10px\" href=\"tel:" + esc(r.phone) + "\">📞 Call</a></div>";
     }
     return h + "</div>";
   }
@@ -248,6 +250,23 @@
     open: function () { try { rmX(); } catch (e) {} tab = pend().length ? "pending" : "confirmed"; pg = "rsv"; draw(); load(); },
     tab: function (t) { tab = t; paintPage(true); },
     br: function (v) { localStorage.rsv_br = v; paintPage(true); },
+    edit: function (id) {
+      var r = R.find(function (x) { return x.id == id; }); if (!r) return;
+      dlg("Edit booking details", [{ n: "name", l: "Name", v: r.name }, { n: "phone", l: "Phone", t: "tel", v: r.phone }, { n: "party", l: "Guests", t: "number", v: r.party }, { n: "note", l: "Note", v: r.note || "" }], "Save", function (v) {
+        if (String(v.name).trim().length < 2) return "Enter a name";
+        if (String(v.phone).replace(/\D/g, "").length < 9) return "Enter a phone number";
+        var p = Math.round(+v.party); if (!(p >= 1 && p <= 30)) return "Guests must be 1 to 30";
+        patch(id, { name: String(v.name).trim(), phone: String(v.phone).trim(), party: p, note: String(v.note).trim() || null }).then(function () { say("Booking updated"); }).catch(function () { say("⚠ Could not save. Check the connection."); });
+      });
+    },
+    restore: function (id) {
+      var r = R.find(function (x) { return x.id == id; }); if (!r) return;
+      if (!r.table_name) { return patch(id, { status: "pending", table_name: null, confirmed_at: null }).then(function () { say("Back in New. Call the customer again."); }).catch(function () { say("⚠ Could not save."); }); }
+      var now = new Date().toISOString(), k = clash(r, r.table_name, now);
+      if (k) return say("Table " + r.table_name + " is booked at " + tm(k.confirmed_at) + " for " + k.name + ". Choose another table first.");
+      delete nsDone[id];
+      patch(id, { status: "confirmed", confirmed_at: now }).then(function () { say("Booking is back. The table is held again from now."); }).catch(function () { say("⚠ Could not save."); });
+    },
     arrive: function (id) {
       var r = R.find(function (x) { return x.id == id; }); if (!r) return;
       var t = S.tables.find(function (x) { return String(x.name) === String(r.table_name); });
